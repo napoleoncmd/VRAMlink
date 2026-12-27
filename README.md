@@ -1,6 +1,6 @@
-# Two-host inference console
+# VRAMlink
 
-Run one GGUF language model across two NVIDIA GPUs on separate Linux machines.
+VRAMlink runs one GGUF language model across two NVIDIA GPUs on separate Linux machines.
 The primary runs llama.cpp and serves a local OpenAI-compatible API. A worker
 runs the RPC backend over an SSH tunnel. The browser console manages downloads,
 model switching, GPU telemetry, logs and throughput measurements.
@@ -88,7 +88,7 @@ For a foreground run with the default model, stop the service first and run
 Run `python3 -m unittest discover -v` without GPUs or model downloads.
 Keep host configuration, diagnostics and generated results private.
 The optional `setup_opencode.py` only renames an existing OpenCode
-`local/qwen3-coder` provider entry. It is unnecessary for the console.
+`local/qwen3-coder` provider entry. It is unnecessary for VRAMlink.
 
 ## License
 

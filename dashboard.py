@@ -1,4 +1,4 @@
-"""Local management console for the two-host Qwen service."""
+"""VRAMlink management console for the two-host Qwen service."""
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
