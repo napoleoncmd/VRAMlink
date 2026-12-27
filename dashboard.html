@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inference console</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0c1117;color:#a9b8ca;font:15px/1.5 system-ui;margin:4vh auto;padding:0 5%;max-width:1250px}
+header,.line,.hero{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,.hero{flex-wrap:wrap}
+h1,h2,strong,b{color:#f4f7fc;margin:0;font-weight:550}
+h1{letter-spacing:-1px;font-size:clamp(24px,4vw,34px)}
+h2{margin:8px 0;font-size:23px}
+strong{display:block;margin:8px 0}
+small,pre,#stamp{font:13px/1.6 monospace}
+small,.ready{color:#69e7c1;letter-spacing:1px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+section{background:#141d27;border:1px solid #283442;border-radius:16px;padding:24px;min-width:0;overflow-wrap:anywhere}
+.wide{grid-column:1/-1}
+.hero{background:linear-gradient(115deg,#193139,#131d28)}
+.line{margin-top:16px}
+progress{width:100%;height:7px;display:block;margin:8px 0 12px;accent-color:#69e7c1}
+details{margin-top:20px;max-height:320px;overflow:auto}summary{cursor:pointer;color:#69e7c1}.line div{min-width:0}.hero>div{min-width:0}button{border:1px solid #47606e;background:#182630;color:white;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:bold}
+button[data-action=start]{background:#69e7c1;color:#102723}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover{filter:brightness(1.3)}
+pre{overflow:auto;max-height:300px;background:#0c1117;padding:14px}
+#message{color:#ffd391}
+@media(max-width:760px){main{grid-template-columns:1fr}section{padding:17px}}
+</style>
+<header><h1>Inference console</h1><span id="stamp"></span><button id="refresh">↻ Refresh</button></header>
+<div id="message" role="status"></div>
+<main>Checking both hosts…</main>
+<script>
+const main=document.querySelector('main'), refresh=document.querySelector('#refresh'),
+      stamp=document.querySelector('#stamp'), message=document.querySelector('#message')
+let timer
+async function update(action){
+  if(refresh.disabled)return
+  clearTimeout(timer)
+  refresh.disabled=true
+  const buttons=main.querySelectorAll('button:enabled')
+  buttons.forEach(b=>b.disabled=true)
+  try{
+    if(action){
+      message.textContent='Working…'
+      const response=await fetch('/'+action,{method:'POST'})
+      message.textContent=await response.text()
+    }
+    const response=await fetch('/status')
+    if(!response.ok)throw Error(response.status)
+    const old=main.querySelector('pre')
+    const offset=old && old.scrollHeight-old.scrollTop-old.clientHeight>4 ? old.scrollTop : Infinity
+    const expanded=main.querySelector('details')?.open
+    main.innerHTML=await response.text()
+    main.querySelector('details').open=!!expanded
+    const logs=main.querySelector('pre')
+    logs.scrollTop=Math.min(offset,logs.scrollHeight)
+    stamp.textContent='Updated '+new Date().toLocaleTimeString()
+  }catch(error){
+    stamp.textContent='Refresh failed · readings may be stale'
+    if(action)message.textContent='Check service state before retrying.'
+  }finally{
+    refresh.disabled=false
+    timer=setTimeout(()=>update(),10000)
+  }
+}
+refresh.onclick=()=>update()
+main.onclick=event=>{
+  const action=event.target.dataset.action
+  if(!action)return
+  if(action.startsWith('load/') && !confirm('Load this model? Active requests will stop.'))return
+  if(action.startsWith('download/') && !confirm(event.target.textContent.trim()+' to ~/models?'))return
+  if(action==='stop' && !confirm('Stop inference and interrupt active requests?'))return
+  update(action)
+}
+update()
+</script>
+</html>
