@@ -14,7 +14,9 @@ import time
 import urllib.request
 import uuid
 
-ROOT = Path(__file__).resolve().parent
+from vramlink.paths import project_root
+
+ROOT = project_root()
 MODELS = Path.home() / "models"
 STORE = Path.home() / ".local/state/inference-console"
 DEFAULT = "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf"
@@ -70,7 +72,7 @@ def enqueue(name):
 
 
 def measure():
-    output = subprocess.check_output([sys.executable, str(ROOT / "bench-qwen.py"), "--speed"],
+    output = subprocess.check_output([sys.executable, "-m", "vramlink.bench", "--speed"],
                                      timeout=900, text=True)
     a, b, c, pair = map(json.loads, output.splitlines())
     singles = [x["results"][0] for x in (a, b, c)]

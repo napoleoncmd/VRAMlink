@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import setup_opencode as setup
-import dashboard
-import registry as r
+from vramlink import dashboard
+from vramlink import registry as r
+from vramlink import setup_opencode as setup
 
 
 class RegistryTest(unittest.TestCase):

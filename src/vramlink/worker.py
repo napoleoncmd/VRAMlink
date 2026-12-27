@@ -1,26 +1,26 @@
 """Shared direct-link checks for the launcher and dashboard."""
 from ipaddress import IPv4Address
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
+from vramlink.paths import project_root
 
 
 def settings():
-    path = Path(__file__).with_name("worker.json")
+    path = project_root() / "config" / "worker.json"
     if not path.exists():
-        raise ValueError("Copy worker.example.json to worker.json and edit both fields")
+        raise ValueError("Copy config/worker.example.json to config/worker.json and edit both fields")
     data = json.loads(path.read_text())
     if not isinstance(data, dict):
-        raise ValueError("Expected a JSON object in worker.json")
+        raise ValueError("Expected a JSON object in config/worker.json")
     target = data.get("worker")
     interface = data.get("interface")
     if not isinstance(target, str) or not re.fullmatch(r"[a-zA-Z_][\w.-]*@[0-9.]+", target):
-        raise ValueError("Expected user@IPv4 in worker.json")
+        raise ValueError("Expected user@IPv4 in config/worker.json")
     IPv4Address(target.split("@")[1])
     if not isinstance(interface, str) or not re.fullmatch(r"[\w.-]+", interface):
-        raise ValueError("Invalid interface in worker.json")
+        raise ValueError("Invalid interface in config/worker.json")
     return target, interface
 
 
@@ -35,8 +35,14 @@ def checked_target():
     return target
 
 
-if __name__ == "__main__":
+def main():
     try:
         print(checked_target())
+        return 0
     except (ValueError, OSError, subprocess.SubprocessError) as error:
-        sys.exit(str(error))
+        print(str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run without arguments for local diagnostics, or use --worker for both hosts.
 set -eu
+PROJECT_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$PROJECT_ROOT"
+export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 inspect_host() {
     hostname
     if [[ ${1:-} == --build ]]; then
@@ -35,8 +38,8 @@ mode=
 if [[ ${1:-} == --build ]]; then mode=--build; shift; fi
 inspect_host "$mode"
 if (( $# == 0 )); then exit 0; fi
-[[ $# == 1 && $1 == --worker ]] || { echo "Usage: bash check-hosts.sh [--build] [--worker]" >&2; exit 2; }
-target=$(python3 "$(dirname "$0")/worker.py")
+[[ $# == 1 && $1 == --worker ]] || { echo "Usage: bash scripts/check-hosts.sh [--build] [--worker]" >&2; exit 2; }
+target=$(python3 -m vramlink.worker)
 peer=${target#*@}
 route=$(ip -4 route get "$peer")
 echo "$route"
