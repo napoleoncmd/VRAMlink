@@ -1,0 +1,14 @@
+.agents/
+.aws/
+.codex/
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+worker.json
+HANDOFF.md
+context.json
+results.jsonl
+*.gguf
+*.bundle
+*.tar.gz
