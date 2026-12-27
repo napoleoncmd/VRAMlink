@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vramlink"
+version = "0.1.0"
+description = "Manage llama.cpp inference split across two GPU hosts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+dependencies = []
+
+[project.scripts]
+vramlink-dashboard = "vramlink.dashboard:main"
+vramlink-bench = "vramlink.bench:main"
+vramlink-worker-check = "vramlink.worker:main"
+vramlink-opencode-setup = "vramlink.setup_opencode:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+vramlink = ["static/*.html"]

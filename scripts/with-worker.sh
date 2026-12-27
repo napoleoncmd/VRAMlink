@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -eu
-target=$(python3 "$(dirname "$0")/worker.py")
+PROJECT_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$PROJECT_ROOT"
+export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+target=$(python3 -m vramlink.worker)
 bin=$HOME/.local/share/inference-build/build/bin
 tool=${1:-llama-server}
 if (( $# )); then shift; else set -- --list-devices; fi

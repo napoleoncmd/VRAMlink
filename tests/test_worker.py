@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-import worker
+from vramlink import worker
 
 
 class WorkerTest(unittest.TestCase):

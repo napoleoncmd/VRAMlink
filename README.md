@@ -40,15 +40,20 @@ ln -sT ~/.local/share/inference-build/build ~/.local/share/inference-fd36a77c
 
 ## Connect from the primary
 
-From the project directory, copy `worker.example.json` to `worker.json`.
+From the project directory, install the Python package and copy
+`config/worker.example.json` to the ignored local `config/worker.json`.
 Replace the example login and address with the worker's SSH username and
 direct IPv4 address. Set `interface` to the primary's Ethernet device
 (`ip -br addr`). Verify the SSH host fingerprint on first connection and
 configure a key usable without prompts by your systemd user session.
 
 ```bash
-bash check-hosts.sh --build --worker
-bash with-worker.sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+cp -n config/worker.example.json config/worker.json
+bash scripts/check-hosts.sh --build --worker
+bash scripts/with-worker.sh
 ```
 
 Look for both CUDA0 and RPC0. A gateway or unexpected interface will stop
@@ -59,7 +64,7 @@ authentication. Use trusted machines and model files only.
 
 ## Serve and measure
 
-Run `python3 dashboard.py` and open http://127.0.0.1:8765. Download a catalog
+Run `vramlink-dashboard` and open http://127.0.0.1:8765. Download a catalog
 model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
@@ -75,20 +80,26 @@ curl http://127.0.0.1:8080/v1/chat/completions \
 
 The first successful benchmark per filename is cached under
 `~/.local/state/inference-console`. To record a separate dashboard baseline,
-run `python3 bench-qwen.py --speed > results.jsonl` while the server is idle.
+run `mkdir -p var && vramlink-bench --speed > var/results.jsonl` while the server is idle.
 Compare single-stream rates separately from aggregate two-request throughput.
 
 Use **Stop** to end the service. Closing the dashboard leaves the service
 running. For startup failures inspect `journalctl --user -u qwen-coder -n 50`.
 For a foreground run with the default model, stop the service first and run
-`bash serve-qwen.sh`. Adjust the split and context in that script for smaller GPUs.
+`bash scripts/serve-qwen.sh`. Adjust the split and context in that script for smaller GPUs.
 
 ## Development
 
-Run `python3 -m unittest discover -v` without GPUs or model downloads.
-Keep host configuration, diagnostics and generated results private.
-The optional `setup_opencode.py` only renames an existing OpenCode
+Run `python -m unittest discover -s tests -v` without GPUs or model downloads.
+Keep host configuration, diagnostics and generated results private. The
+optional `vramlink-opencode-setup` command only renames an existing OpenCode
 `local/qwen3-coder` provider entry. It is unnecessary for VRAMlink.
+
+The repository uses a `src/` package layout: Python modules are under
+`src/vramlink/`, launchers are under `scripts/`, tests are under `tests/`, and
+the worker template is under `config/`. Runtime benchmark output belongs in
+ignored `var/`; private notes and exported archives are kept under ignored
+`local/` and `artifacts/`. `AGENTS.md` documents the project map and agent workflow.
 
 ## License
 

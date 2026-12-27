@@ -2,20 +2,23 @@
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-import registry
-import worker as link
 import threading
 from pathlib import Path
 import subprocess
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent
+from vramlink import registry
+from vramlink import worker as link
+from vramlink.paths import project_root
+
+ROOT = project_root()
+PAGE = Path(__file__).resolve().parent / "static" / "dashboard.html"
 HOST = "127.0.0.1:8765"
 UNIT = "qwen-coder.service"
 
 ACTIONS = {
     "/start": ["systemd-run", "--user", "--unit=qwen-coder", "--collect",
-               "/usr/bin/bash", str(ROOT / "serve-qwen.sh")],
+               "/usr/bin/bash", str(ROOT / "scripts" / "serve-qwen.sh")],
     "/stop": ["systemctl", "--user", "stop", UNIT],
 }
 
@@ -62,7 +65,7 @@ def health():
 def benchmarks():
     rows = []
     try:
-        for line in (ROOT / "results.jsonl").read_text().splitlines():
+        for line in (ROOT / "var" / "results.jsonl").read_text().splitlines():
             data = json.loads(line)
             if "results" not in data:
                 continue
@@ -73,7 +76,7 @@ def benchmarks():
             rows.append(f'<div class="line">{label}<b>{rate:.2f} tok/s</b></div>'
                         f'<progress value="{rate}" max="{max(200, rate)}"></progress>')
     except (OSError, ValueError, KeyError, IndexError, TypeError):
-        return "Run python3 bench-qwen.py --speed &gt; results.jsonl to record a baseline"
+        return "Run vramlink-bench --speed &gt; var/results.jsonl to record a baseline"
     return "".join(rows)
 
 
@@ -159,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != HOST:
             return self.send_error(403)
         if self.path == "/":
-            return self.reply((ROOT / "dashboard.html").read_text())
+            return self.reply(PAGE.read_text())
         if self.path == "/status":
             return self.reply(snapshot())
         self.send_error(404)
@@ -175,7 +178,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(str(error), 500, "text/plain")
 
 
-if __name__ == "__main__":
+def main():
     with ThreadingHTTPServer(("127.0.0.1", 8765), Handler) as server:
         print("Open http://" + HOST, flush=True)
         server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

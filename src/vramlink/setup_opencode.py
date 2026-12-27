@@ -28,5 +28,9 @@ def configure():
     return "OpenCode display name set to Local inference"
 
 
-if __name__ == "__main__":
+def main():
     print(configure())
+
+
+if __name__ == "__main__":
+    main()
