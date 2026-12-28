@@ -45,3 +45,6 @@ SSH, systemd user services, and model files are only needed for live inference.
 - Prefer module and console-script entry points over executing package files by
   path. Shell launchers live in `scripts/` and resolve the repository root from
   their own location.
+- Assume a fresh setup while VRAMlink has no existing users. Document the
+  current workflow in the README and pull requests. Skip upgrade instructions,
+  migration warnings and legacy compatibility notes unless explicitly requested.
