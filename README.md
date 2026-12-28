@@ -10,6 +10,8 @@ and key-based SSH. The starting profiles were developed on two 16 GiB GPUs.
 Memory needs vary with model, context and split. This is an inference tool,
 not a general-purpose cluster scheduler.
 
+![VRAMlink dashboard showing model controls, GPU telemetry, benchmark results and service logs](docs/images/dashboard.png)
+
 ## Development quick start
 
 From the repository root, use GNU Make and Python 3.10+ with venv support
