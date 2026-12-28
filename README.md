@@ -10,33 +10,60 @@ and key-based SSH. The starting profiles were developed on two 16 GiB GPUs.
 Memory needs vary with model, context and split. This is an inference tool,
 not a general-purpose cluster scheduler.
 
+## Development quick start
+
+From the repository root, use GNU Make and Python 3.10+ with venv support
+(`python3-venv` on Ubuntu). The unit tests run without GPUs, models or SSH.
+
+```bash
+make help
+make setup
+make test
+```
+
+`make setup` creates `.venv` and installs the package in editable mode.
+GitHub Actions runs the same setup and tests on Python 3.10 and 3.14.
+Run `make run` to open the dashboard server in the foreground. The aliases
+`make ui` and `make dashboard` also work. Live inference requires both hosts.
+
 ## Prepare both hosts
 
 Install compatible NVIDIA drivers, CUDA toolkit (including nvcc), a compatible
-C++ compiler, Git, CMake, Ninja, Bash, OpenSSH and iproute2. The primary also
-needs Python 3.10+ (standard library only), curl for the example and a systemd
+C++ compiler, Git, GNU Make, CMake, Ninja, Bash, OpenSSH and iproute2. The primary
+also needs Python 3.10+ (standard library only), curl for the example and a systemd
 user session. Enable the SSH server on the worker. Check both machines with
 `nvidia-smi` and `nvcc --version`.
 
-Build the same llama.cpp revision **on each host**. Start with a fresh build
-directory. The example targets the GPU present on each machine.
+Build llama.cpp **on each host** from this repository with `make build`
+(alias `make backend`). The target clones the pinned revision if needed
+and builds for the GPU present on that host. CMake uses `CUDACXX` when set,
+otherwise it uses `nvcc` under `CUDA_HOME` (default `/usr/local/cuda`) when
+available, or lets CMake find CUDA through the environment. Set these before
+configuring a fresh build directory. The default paths are
+`~/.local/share/inference-build/source` and
+`~/.local/share/inference-build/vramlink-build`. The separate build directory
+preserves existing builds. A Git checkout must match the selected revision
+and contain no local, untracked or ignored files. To use an existing source
+archive, explicitly set `LLAMA_SRC` to its extracted directory. Git cannot
+verify its revision or modifications. Override the paths with `LLAMA_SRC`,
+`LLAMA_BUILD` or `LLAMA_ROOT`. Set `LLAMA_JOBS` to change build parallelism.
+The primary launcher uses the selected `LLAMA_BUILD` directory (or
+`LLAMA_ROOT/vramlink-build`). When using overrides, pass the same `LLAMA_BUILD`
+or `LLAMA_ROOT` to `make build` and `make run`. A newly started inference
+service uses that build. The worker uses its own default build directory. If
+the worker build is elsewhere, set `LLAMA_WORKER_BUILD` to its absolute path
+when starting the dashboard or the foreground launcher on the primary.
+If the CMake cache references a different source,
+set `LLAMA_SRC` to the matching Git checkout at the pinned revision or set
+`LLAMA_BUILD` to a fresh directory.
 
 ```bash
-mkdir -p ~/.local/share/inference-build
-cd ~/.local/share/inference-build
-git clone https://github.com/ggml-org/llama.cpp.git source
-git -C source checkout fd36a77cf9f29abaabf0ab43dbd0667110077e15
-cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DGGML_CUDA=ON -DGGML_RPC=ON -DCMAKE_CUDA_ARCHITECTURES=native \
-  -DGGML_NATIVE=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF
-cmake --build build --parallel 4 --target ggml-rpc-server llama-server llama-bench
+make build
 ```
 
-On the **worker only**, create the runtime link if the destination is unused.
-
-```bash
-ln -sT ~/.local/share/inference-build/build ~/.local/share/inference-fd36a77c
-```
+When inference is idle, `make clean` invokes CMake's clean target on this host.
+It removes compiled binaries and objects and retains the source and CMake cache.
+Use the same path overrides as for the build. Rebuild before serving again.
 
 ## Connect from the primary
 
@@ -48,10 +75,14 @@ direct IPv4 address. Set `interface` to the primary's Ethernet device
 configure a key usable without prompts by your systemd user session.
 
 ```bash
-python3 -m venv .venv
+make setup
 . .venv/bin/activate
-python -m pip install -e .
 cp -n config/worker.example.json config/worker.json
+```
+
+After editing `config/worker.json`, check connectivity and device discovery.
+
+```bash
 bash scripts/check-hosts.sh --build --worker
 bash scripts/with-worker.sh
 ```
@@ -64,7 +95,10 @@ authentication. Use trusted machines and model files only.
 
 ## Serve and measure
 
-Run `vramlink-dashboard` and open http://127.0.0.1:8765. Download a catalog
+Run `make run` and open http://127.0.0.1:8765. Press Ctrl+C to stop the dashboard.
+The static HTML has no separate compile step. The launcher
+adds the checkout's `src/` directory to Python's import path, so it works even
+when the package is not installed in the active interpreter. Download a catalog
 model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
@@ -90,7 +124,6 @@ For a foreground run with the default model, stop the service first and run
 
 ## Development
 
-Run `python -m unittest discover -s tests -v` without GPUs or model downloads.
 Keep host configuration, diagnostics and generated results private. The
 optional `vramlink-opencode-setup` command only renames an existing OpenCode
 `local/qwen3-coder` provider entry. It is unnecessary for VRAMlink.
