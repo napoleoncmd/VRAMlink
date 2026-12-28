@@ -12,6 +12,72 @@ not a general-purpose cluster scheduler.
 
 ![VRAMlink dashboard showing model controls, GPU telemetry, benchmark results and service logs](docs/images/dashboard.png)
 
+## Tested on
+
+The setup shown in the dashboard connects two Linux PCs directly by Ethernet.
+The primary runs the dashboard and inference API. The worker contributes its GPU
+through a llama.cpp RPC backend carried over an SSH tunnel.
+
+```mermaid
+flowchart LR
+    primary["Primary PC<br/>NVIDIA GeForce RTX 5080<br/>16 GiB VRAM<br/>Dashboard and inference API"]
+    worker["Worker PC<br/>NVIDIA GeForce RTX 4070 Ti SUPER<br/>16 GiB VRAM<br/>llama.cpp RPC backend"]
+    primary <-->|"Direct Ethernet · IPv4<br/>SSH tunnel carrying RPC"| worker
+```
+
+| Component | Primary | Worker |
+| --- | --- | --- |
+| CPU | AMD Ryzen 9 9950X3D | AMD Ryzen 7 7700X |
+| GPU | NVIDIA GeForce RTX 5080 | NVIDIA GeForce RTX 4070 Ti SUPER |
+| VRAM | 16 GiB | 16 GiB |
+| System memory | 64 GB DDR5 | 64 GB DDR5 |
+| OS | Ubuntu 26.04.1 LTS | Ubuntu 26.04.1 LTS |
+| NVIDIA driver | 595.112.07 | 595.84 |
+| CUDA runtime | 13.1 | 13.1 |
+
+The 2.5 GbE link delivered **2.35 Gbit/s in each direction** in separate
+15-second iperf3 runs. Five pings averaged 0.112 ms round trip.
+
+### Inference results
+
+We tested **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
+primary/worker layer split, flash attention and two 16,384-token slots.
+Each synthetic request generated 256 tokens.
+
+| Workload | Measured throughput |
+| --- | ---: |
+| Single stream, 17–19 input tokens (three runs) | 144.3–145.3 tokens/s decode |
+| Single stream, 14,301 input tokens | 109.5 tokens/s decode |
+| Two concurrent requests, 18 input tokens each | 180 tokens/s combined |
+
+The charts show the median of the three short-prompt runs and the single
+long-prompt run. Both use one stream. The two-request result above counts
+both responses over total elapsed time, including prompt processing.
+
+```mermaid
+xychart-beta
+    title "Single-stream decode speed"
+    x-axis ["17–19 input tokens", "14,301 input tokens"]
+    y-axis "Tokens per second" 0 --> 160
+    bar [145.3, 109.5]
+```
+
+Decode speed excludes prompt processing. Time to first token includes it.
+The first token arrived in 83–142 ms for short prompts (median 84 ms)
+and 2,698 ms for the long prompt.
+
+```mermaid
+xychart-beta
+    title "Time to first token"
+    x-axis ["17–19 input tokens", "14,301 input tokens"]
+    y-axis "Milliseconds" 0 --> 3000
+    bar [84, 2698]
+```
+
+We also verified that OpenCode v2.6.7 could use the local API to read a file
+with its Read tool. The throughput figures above measure the inference server
+only. Other NVIDIA GPUs may need a different model, context size or layer split.
+
 ## Development quick start
 
 From the repository root, use GNU Make and Python 3.10+ with venv support
