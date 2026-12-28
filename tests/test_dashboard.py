@@ -1,10 +1,26 @@
 import unittest
 from unittest.mock import call, patch
+import tempfile
+from pathlib import Path
 
-from vramlink import dashboard
+from vramlink import dashboard, profile
 
 
 class DashboardServiceTest(unittest.TestCase):
+    def test_apply_profile_persists_and_restarts_active_service(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(profile, "STORE", Path(directory) / "inference.json"), \
+                patch.object(dashboard, "run", side_effect=("active", "", "")) as run:
+            result = dashboard.dispatch("/profile", {
+                "context_per_slot": 128000, "parallel_slots": 1,
+                "primary_split": 50, "cache_type": "q8_0",
+            })
+            self.assertIn("restarting", result)
+            self.assertEqual(profile.load()["context_per_slot"], 128000)
+            self.assertEqual(run.call_args_list[1], call(
+                "systemctl", "--user", "stop", dashboard.UNIT))
+            self.assertEqual(run.call_args_list[2], call(*dashboard.ACTIONS["/start"]))
+
     def test_service_commands_and_status_use_local_inference_unit(self):
         with patch.object(dashboard, "run", return_value="inactive") as run:
             dashboard.dispatch("/start")

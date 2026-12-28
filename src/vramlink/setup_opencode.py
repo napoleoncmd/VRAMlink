@@ -3,7 +3,8 @@ import json
 from pathlib import Path
 import tempfile
 
-from vramlink import CONTEXT_PER_SLOT, MODEL_ALIAS
+from vramlink import (CONTEXT_PER_SLOT, MODEL_ALIAS, OPENCODE_OUTPUT_TOKENS,
+                     OPENCODE_REASONING_EFFORT)
 
 OPENCODE = Path.home() / ".config/opencode/opencode.json"
 
@@ -20,9 +21,14 @@ def configure():
     models = provider.setdefault("models", {})
     entry = models.setdefault(MODEL_ALIAS, {
         "tool_call": True,
-        "limit": {"context": CONTEXT_PER_SLOT, "output": 4096},
+        "limit": {"context": CONTEXT_PER_SLOT, "output": OPENCODE_OUTPUT_TOKENS},
+        "options": {"reasoning_effort": OPENCODE_REASONING_EFFORT},
     })
     entry["name"] = "Local inference"
+    entry["limit"] = {**entry.get("limit", {}), "context": CONTEXT_PER_SLOT,
+                      "output": OPENCODE_OUTPUT_TOKENS}
+    entry["options"] = {**entry.get("options", {}),
+                        "reasoning_effort": OPENCODE_REASONING_EFFORT}
     if config != json.loads(original):
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             pending = Path(tmp.name)

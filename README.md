@@ -172,12 +172,21 @@ verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
 The default model is `Qwen3.8-27B-UD-Q4_K_M.gguf`; download it from the
 dashboard or place it in `~/models` before starting the default service.
-The default configuration provides two parallel slots of 32,768 tokens each.
+The default configuration provides one inference slot with a 250,000-token context and a 50/50
+primary/worker layer split and Q8 KV cache. This large context requires substantial
+KV-cache memory on both GPUs and may not fit with every model.
 Model weights and the KV cache consume memory on each GPU: the cache for a layer
 is allocated on the GPU assigned that layer. Free VRAM on one GPU does not make
 up for a shortage on the other. Memory needs vary by model, layer split, cache
 type, context and other GPU workloads. For example, Qwen3-Coder-30B Q4_K_M failed
 to allocate its F16 KV cache with two 32,768-token slots on the tested hosts.
+
+Use the dashboard's **Inference profile** section to change context per slot,
+parallel slots, primary layer share and KV cache type. Saving a profile restarts
+inference and interrupts active requests. The saved profile lives in the private
+user config directory. Record a rating and compaction result after a run to keep
+observations linked to the settings that produced them; these notes stay in
+private user state and are not uploaded.
 
 If a model fails to load, inspect the service journal for allocation errors.
 Reduce `CONTEXT_PER_SLOT` in `src/vramlink/__init__.py` and keep the OpenCode
@@ -209,9 +218,11 @@ For a foreground run with the default model, stop the service first and run
 Configure the OpenAI-compatible provider named `local` with base URL
 `http://127.0.0.1:8080/v1`. Run `vramlink-opencode-setup` in the activated
 virtual environment on the primary to add `local-inference` to that provider.
-The command preserves existing model limits and leaves other entries alone.
-Select `local/local-inference` in OpenCode. The default context limit is 32,768
-tokens per slot, with up to 4,096 output tokens. If changing the server context,
+The command sets the local model context and output limits and reasoning effort,
+while preserving other model options.
+Select `local/local-inference` in OpenCode. The default context limit is 250,000
+tokens in the single slot, with up to 8,192 output tokens and low reasoning effort for
+long coding sessions. If changing the server context,
 keep the OpenCode context limit aligned with the server's per-slot limit.
 
 ## Development
