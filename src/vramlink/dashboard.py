@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import urllib.request
 
-from vramlink import MODEL_ALIAS, registry
+from vramlink import CONTEXT_PER_SLOT, MODEL_ALIAS, PARALLEL_SLOTS, registry
 from vramlink import worker as link
 from vramlink.paths import project_root
 
@@ -144,8 +144,8 @@ def snapshot():
     <section><small>LOCAL BASELINE</small>{benchmarks()}</section>
     <section><small>INFERENCE DEFAULTS</small>
     <div class="line">Layer split<b>{profile}</b></div>
-    <div class="line">Context per slot<b>16,384 tokens</b></div>
-    <div class="line">Parallel slots<b>2</b></div>
+    <div class="line">Context per slot<b>{CONTEXT_PER_SLOT:,} tokens</b></div>
+    <div class="line">Parallel slots<b>{PARALLEL_SLOTS}</b></div>
     <div class="line">Worker link<b>Direct IPv4 · SSH</b></div></section>
     <section class="wide"><small>SERVICE JOURNAL · LAST 25 ENTRIES</small>
     <pre>{escape(logs)}</pre></section>"""

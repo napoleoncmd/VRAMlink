@@ -27,7 +27,7 @@ class RegistryTest(unittest.TestCase):
             setup.configure()
         config["provider"]["local"]["models"]["local-inference"] = {
             "name": "Local inference", "tool_call": True,
-            "limit": {"context": 16384, "output": 4096},
+            "limit": {"context": 32768, "output": 4096},
         }
         self.assertEqual(json.loads(path.read_text()), config)
 
@@ -74,7 +74,10 @@ class RegistryTest(unittest.TestCase):
     def test_download(self):
         for data in (b"invalid", b"valid"):
             with patch.dict(r.CATALOG, {r.DEFAULT: (1, r.hashlib.sha256(b"valid").hexdigest())}), patch.object(
-                    r.urllib.request, "urlopen", return_value=io.BytesIO(data)):
+                    r.urllib.request, "urlopen", return_value=io.BytesIO(data)) as urlopen:
                 r.download_lock.acquire()
                 r.download(r.DEFAULT)
                 self.assertEqual(r.DEFAULT in r.installed(), data == b"valid")
+                urlopen.assert_called_once_with(
+                    "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/"
+                    "Qwen3.8-27B-UD-Q4_K_M.gguf", timeout=90)

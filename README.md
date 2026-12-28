@@ -40,7 +40,7 @@ The 2.5 GbE link delivered **2.35 Gbit/s in each direction** in separate
 
 ### Inference results
 
-We tested **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
+These earlier measurements used **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
 primary/worker layer split, flash attention and two 16,384-token slots.
 Each synthetic request generated 256 tokens.
 
@@ -170,6 +170,20 @@ when the package is not installed in the active interpreter. Download a catalog
 model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
+The default model is `Qwen3.8-27B-UD-Q4_K_M.gguf`; download it from the
+dashboard or place it in `~/models` before starting the default service.
+The default configuration provides two parallel slots of 32,768 tokens each.
+Model weights and the KV cache consume memory on each GPU: the cache for a layer
+is allocated on the GPU assigned that layer. Free VRAM on one GPU does not make
+up for a shortage on the other. Memory needs vary by model, layer split, cache
+type, context and other GPU workloads. For example, Qwen3-Coder-30B Q4_K_M failed
+to allocate its F16 KV cache with two 32,768-token slots on the tested hosts.
+
+If a model fails to load, inspect the service journal for allocation errors.
+Reduce `CONTEXT_PER_SLOT` in `src/vramlink/__init__.py` and keep the OpenCode
+limit aligned; `PARALLEL_SLOTS` controls the number of simultaneous requests.
+Restart the inference service to apply changes. The model-specific layer split
+and KV cache type are configured in `scripts/serve-inference.sh`.
 
 Wait for **Ready**. Use `local-inference` for every model. Switching models
 interrupts active requests, but clients can keep the same model ID.
@@ -188,7 +202,7 @@ Compare single-stream rates separately from aggregate two-request throughput.
 Use **Stop** to end the service. Closing the dashboard leaves the service
 running. For startup failures inspect `journalctl --user -u local-inference -n 50`.
 For a foreground run with the default model, stop the service first and run
-`bash scripts/serve-inference.sh`. Adjust the split and context in that script for smaller GPUs.
+`bash scripts/serve-inference.sh`.
 
 ### OpenCode
 
@@ -196,7 +210,9 @@ Configure the OpenAI-compatible provider named `local` with base URL
 `http://127.0.0.1:8080/v1`. Run `vramlink-opencode-setup` in the activated
 virtual environment on the primary to add `local-inference` to that provider.
 The command preserves existing model limits and leaves other entries alone.
-Select `local/local-inference` in OpenCode.
+Select `local/local-inference` in OpenCode. The default context limit is 32,768
+tokens per slot, with up to 4,096 output tokens. If changing the server context,
+keep the OpenCode context limit aligned with the server's per-slot limit.
 
 ## Development
 
