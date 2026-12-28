@@ -74,7 +74,10 @@ class RegistryTest(unittest.TestCase):
     def test_download(self):
         for data in (b"invalid", b"valid"):
             with patch.dict(r.CATALOG, {r.DEFAULT: (1, r.hashlib.sha256(b"valid").hexdigest())}), patch.object(
-                    r.urllib.request, "urlopen", return_value=io.BytesIO(data)):
+                    r.urllib.request, "urlopen", return_value=io.BytesIO(data)) as urlopen:
                 r.download_lock.acquire()
                 r.download(r.DEFAULT)
                 self.assertEqual(r.DEFAULT in r.installed(), data == b"valid")
+                urlopen.assert_called_once_with(
+                    "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/"
+                    "Qwen3.8-27B-UD-Q4_K_M.gguf", timeout=90)

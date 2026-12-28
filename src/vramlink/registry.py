@@ -14,14 +14,16 @@ import time
 import urllib.request
 import uuid
 
+from vramlink import DEFAULT_MODEL
 from vramlink.paths import project_root
 
 ROOT = project_root()
 MODELS = Path.home() / "models"
 STORE = Path.home() / ".local/state/inference-console"
-DEFAULT = "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf"
+DEFAULT = DEFAULT_MODEL
 CATALOG = {
-    DEFAULT: (18.6, "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad"),
+    DEFAULT: (16.6, "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"),
+    "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf": (18.6, "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad"),
     "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf": (18.6, "6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0"),
     "Qwen3-32B-Q4_K_M.gguf": (19.8, "8df67573b2c23484e02ec7af295e39bed7ee774f3771d5fda2978265b59370e7"),
 }
@@ -42,7 +44,7 @@ def download(name):
     global progress
     try:
         size, expected = CATALOG[name]
-        repo = name.removesuffix("-Q4_K_M.gguf") + "-GGUF"
+        repo = name.removesuffix("-Q4_K_M.gguf").removesuffix("-UD") + "-GGUF"
         url = f"https://huggingface.co/unsloth/{repo}/resolve/main/{name}"
         MODELS.mkdir(exist_ok=True)
         digest = hashlib.sha256()

@@ -40,7 +40,7 @@ The 2.5 GbE link delivered **2.35 Gbit/s in each direction** in separate
 
 ### Inference results
 
-We tested **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
+These earlier measurements used **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
 primary/worker layer split, flash attention and two 16,384-token slots.
 Each synthetic request generated 256 tokens.
 
@@ -170,6 +170,8 @@ when the package is not installed in the active interpreter. Download a catalog
 model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
+The default model is `Qwen3.8-27B-UD-Q4_K_M.gguf`; download it from the
+dashboard or place it in `~/models` before starting the default service.
 The default configuration provides two parallel slots of 32,768 tokens each.
 Model weights and the KV cache consume memory on each GPU: the cache for a layer
 is allocated on the GPU assigned that layer. Free VRAM on one GPU does not make
