@@ -18,17 +18,29 @@ class RegistryTest(unittest.TestCase):
         paths.start()
         self.addCleanup(paths.stop)
 
-    def test_label(self):
+    def test_migrate_alias(self):
         entry = {"name": "Old", "limit": {"context": 16384}}
         config = {"model": "local/qwen3-coder", "provider": {
             "local": {"models": {"qwen3-coder": entry}}}}
+        config["small_model"] = config["model"]
         path = r.MODELS / "opencode.json"
         path.write_text(json.dumps(config))
         with patch.object(setup, "OPENCODE", path):
             setup.configure()
             setup.configure()
         entry["name"] = "Local inference"
+        config["model"] = config["small_model"] = "local/local-inference"
+        config["provider"]["local"]["models"] = {"local-inference": entry}
         self.assertEqual(json.loads(path.read_text()), config)
+
+    def test_alias_conflict_preserves_config(self):
+        path = r.MODELS / "opencode.json"
+        models = {"qwen3-coder": {}, "local-inference": {}}
+        original = json.dumps({"provider": {"local": {"models": models}}})
+        path.write_text(original)
+        with patch.object(setup, "OPENCODE", path), self.assertRaises(SystemExit):
+            setup.configure()
+        self.assertEqual(path.read_text(), original)
 
     def test_switch(self):
         name = "local test.gguf"

@@ -171,13 +171,13 @@ model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
 
-Wait for **Ready**. The service uses the alias `qwen3-coder` even when switching
-models. Loading another model interrupts active requests.
+Wait for **Ready**. Use `local-inference` for every model. Switching models
+interrupts active requests, but clients can keep the same model ID.
 
 ```bash
 curl http://127.0.0.1:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"qwen3-coder","messages":[{"role":"user","content":"Hello!"}]}'
+  -d '{"model":"local-inference","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
 The first successful benchmark per filename is cached under
@@ -190,11 +190,18 @@ running. For startup failures inspect `journalctl --user -u qwen-coder -n 50`.
 For a foreground run with the default model, stop the service first and run
 `bash scripts/serve-qwen.sh`. Adjust the split and context in that script for smaller GPUs.
 
+### Upgrading existing clients
+
+After active requests finish, reload the model once to apply the new alias.
+Update API clients to use `local-inference`. For OpenCode, run
+`vramlink-opencode-setup` in the activated virtual environment on the primary.
+It migrates the existing `local/qwen3-coder` entry to `local/local-inference`
+in `~/.config/opencode/opencode.json`, updates matching `model` and `small_model`
+defaults and preserves the model limits. Restart OpenCode to pick up the change.
+
 ## Development
 
-Keep host configuration, diagnostics and generated results private. The
-optional `vramlink-opencode-setup` command only renames an existing OpenCode
-`local/qwen3-coder` provider entry. It is unnecessary for VRAMlink.
+Keep host configuration, diagnostics and generated results private.
 
 The repository uses a `src/` package layout: Python modules are under
 `src/vramlink/`, launchers are under `scripts/`, tests are under `tests/`, and

@@ -4,6 +4,8 @@ import sys
 import time
 import urllib.request
 
+from vramlink import MODEL_ALIAS
+
 
 def request(body, endpoint="completion"):
     req = urllib.request.Request(
@@ -58,7 +60,7 @@ def main():
     ))
     for path in ["README.md", "src/vramlink/dashboard.py", "tests/test_registry.py"]:
         body = dict(
-            model="qwen3-coder",
+            model=MODEL_ALIAS,
             messages=[dict(role="user", content=f"Use read_file to read {path} now.")],
             tools=[tool], temperature=0, max_tokens=128,
         )
