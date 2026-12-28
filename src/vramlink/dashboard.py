@@ -7,8 +7,9 @@ import threading
 from pathlib import Path
 import subprocess
 import urllib.request
+from urllib.parse import parse_qs
 
-from vramlink import CONTEXT_PER_SLOT, MODEL_ALIAS, PARALLEL_SLOTS, registry
+from vramlink import MODEL_ALIAS, registry, profile
 from vramlink import worker as link
 from vramlink.paths import project_root
 
@@ -66,6 +67,26 @@ def health():
         return "Unavailable"
 
 
+def active_launch():
+    for process in Path("/proc").iterdir():
+        if not process.name.isdigit():
+            continue
+        try:
+            raw = (process / "cmdline").read_bytes().split(b"\0")
+            args = [item.decode(errors="replace") for item in raw if item]
+        except OSError:
+            continue
+        if not any(Path(item).name == "llama-server" for item in args):
+            continue
+        result = {}
+        for option, label in (("--tensor-split", "split"), ("-ctk", "cache K"),
+                              ("-ctv", "cache V")):
+            if option in args and args.index(option) + 1 < len(args):
+                result[label] = args[args.index(option) + 1]
+        return result
+    return {}
+
+
 def benchmarks():
     rows = []
     try:
@@ -87,7 +108,7 @@ def benchmarks():
 control = threading.Lock()
 
 
-def dispatch(path):
+def dispatch(path, payload=None):
     action, _, token = path.lstrip("/").partition("/")
     if action == "download":
         for name in registry.CATALOG:
@@ -96,6 +117,20 @@ def dispatch(path):
                 return "Download requested"
         raise ValueError
     with control:
+        if path == "/profile":
+            value = profile.save(payload or {})
+            state = run("systemctl", "--user", "show", UNIT, "-p", "ActiveState", "--value")
+            if state == "active":
+                run(*ACTIONS["/stop"])
+            elif state not in ("inactive", "failed"):
+                raise RuntimeError("Wait for the current service transition")
+            if state != "inactive" or payload.get("apply_when_stopped", True):
+                run(*ACTIONS["/start"])
+            return "Profile saved; inference is restarting with the new settings."
+        if path == "/observation":
+            profile.record(payload.get("profile", {}), payload.get("rating"),
+                           payload.get("compaction"), payload.get("note", ""))
+            return "Observation saved."
         if path in ACTIONS:
             run(*ACTIONS[path])
         elif action == "load":
@@ -124,10 +159,44 @@ def snapshot():
     except RuntimeError:
         invocation = ""
     title, panel = registry.panel(invocation, state)
-    profile = ("48% primary / 52% worker · Q8_0 KV"
-               if title == "Qwen3-32B-Q4_K_M.gguf" else "60% primary / 40% worker · F16 KV")
-    if title in ("Model unknown", "Inference service"):
-        profile = "Depends on selected model"
+    settings = profile.load()
+    active_context = None
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8080/props", timeout=2) as response:
+            props = json.load(response)
+        active_context = props.get("default_generation_settings", {}).get("n_ctx")
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    configured_split = settings["primary_split"]
+    actual = active_launch()
+    split = actual.get("split", "").split(",")
+    active_description = (f'{split[0]}% primary / {split[1]}% worker · '
+                          f'{actual.get("cache K", "unknown").upper()} KV'
+                          if len(split) == 2 else "Server launch settings unavailable")
+    observations = "".join(
+        f'<article class="observation"><b>{escape(str(row.get("timestamp", "")))}</b> · '
+        f'{row.get("rating", "?")}/5 · compaction {escape(str(row.get("compaction", "not-tested")))}'
+        f'<div>{escape(str(row.get("note", "")))}</div></article>'
+        for row in profile.recent()) or "No observations yet. Record a rating after a run."
+    experiment = f"""
+    <section class="wide"><small>INFERENCE PROFILE · APPLY RESTARTS THE SERVICE</small>
+    <p>Current server context: <b>{f'{active_context:,}' if isinstance(active_context, int) else 'Unavailable'}</b>
+    &nbsp; · &nbsp; Saved profile: <b>{settings['context_per_slot']:,} per slot · {settings['parallel_slots']} slot(s)</b></p>
+    <p>Active split/cache: <b>{active_description}</b></p>
+    <form id="profile-form">
+      <label>Context per slot <input name="context_per_slot" type="number" min="4096" max="250000" step="1024" value="{settings['context_per_slot']}" required></label>
+      <label>Parallel slots <select name="parallel_slots"><option value="1" {'selected' if settings['parallel_slots']==1 else ''}>1</option><option value="2" {'selected' if settings['parallel_slots']==2 else ''}>2</option></select></label>
+      <label>Primary layer split (%) <input name="primary_split" type="number" min="20" max="80" value="{configured_split}" required></label>
+      <label>KV cache <select name="cache_type"><option value="f16" {'selected' if settings['cache_type']=='f16' else ''}>F16 · more memory</option><option value="q8_0" {'selected' if settings['cache_type']=='q8_0' else ''}>Q8_0 · lower memory</option></select></label>
+      <button type="submit">Save and restart</button>
+    </form></section>
+    <section><small>PROFILE FEEDBACK</small><form id="observation-form">
+      <input type="hidden" name="profile" value="{escape(json.dumps(settings), quote=True)}">
+      <label>Run rating <select name="rating"><option value="5">5 · excellent</option><option value="4">4 · good</option><option value="3" selected>3 · mixed</option><option value="2">2 · poor</option><option value="1">1 · failed</option></select></label>
+      <label>Compaction <select name="compaction"><option value="not-tested">Not tested</option><option value="worked">Worked</option><option value="failed">Failed</option></select></label>
+      <label>Note <input name="note" maxlength="500" placeholder="What happened?" /></label>
+      <button type="submit">Record observation</button></form></section>
+    <section><small>RECENT OBSERVATIONS</small>{observations}</section>"""
     try:
         logs = run("journalctl", "--user", "-u", UNIT, "-n", "25", "--no-pager")
     except RuntimeError as error:
@@ -142,11 +211,8 @@ def snapshot():
     <section><small>PRIMARY · CUDA0</small><h2>Local</h2>{gpu()}</section>
     <section><small>WORKER · RPC0</small><h2>Remote</h2>{gpu(True)}</section>
     <section><small>LOCAL BASELINE</small>{benchmarks()}</section>
-    <section><small>INFERENCE DEFAULTS</small>
-    <div class="line">Layer split<b>{profile}</b></div>
-    <div class="line">Context per slot<b>{CONTEXT_PER_SLOT:,} tokens</b></div>
-    <div class="line">Parallel slots<b>{PARALLEL_SLOTS}</b></div>
-    <div class="line">Worker link<b>Direct IPv4 · SSH</b></div></section>
+    {experiment}
+    <section><small>WORKER LINK</small><div class="line">Transport<b>Direct IPv4 · SSH</b></div></section>
     <section class="wide"><small>SERVICE JOURNAL · LAST 25 ENTRIES</small>
     <pre>{escape(logs)}</pre></section>"""
 
@@ -175,9 +241,19 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != HOST or self.headers.get("Origin") != "http://" + HOST:
             return self.send_error(403)
         try:
-            self.reply(dispatch(self.path), mime="text/plain")
+            length = min(int(self.headers.get("Content-Length", "0")), 4096)
+            raw = self.rfile.read(length).decode("utf-8") if length else ""
+            values = parse_qs(raw, keep_blank_values=True)
+            payload = {key: entries[-1] for key, entries in values.items()}
+            if self.path == "/profile":
+                payload = {key: int(payload[key]) if key in {"context_per_slot", "parallel_slots", "primary_split"} else payload[key]
+                           for key in payload}
+            elif self.path == "/observation":
+                payload["rating"] = int(payload.get("rating", "3"))
+                payload["profile"] = json.loads(payload.get("profile", "{}"))
+            self.reply(dispatch(self.path, payload), mime="text/plain")
         except ValueError:
-            self.send_error(404)
+            self.send_error(400, "Invalid profile or action")
         except RuntimeError as error:
             self.reply(str(error), 500, "text/plain")
 

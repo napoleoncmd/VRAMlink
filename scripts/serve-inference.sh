@@ -4,10 +4,8 @@ PROJECT_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$PROJECT_ROOT"
 export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 read -r alias_name default_model < <(python3 -c 'from vramlink import MODEL_ALIAS, DEFAULT_MODEL; print(MODEL_ALIAS, DEFAULT_MODEL)')
-read -r context slots < <(python3 -c 'from vramlink import CONTEXT_PER_SLOT, PARALLEL_SLOTS; print(CONTEXT_PER_SLOT * PARALLEL_SLOTS, PARALLEL_SLOTS)')
+read -r context slots split cache < <(python3 -m vramlink.profile)
 model=${INFERENCE_MODEL:-$default_model}
-split=50,50
-cache=q8_0
 if [[ $model == Qwen3-32B-Q4_K_M.gguf ]]; then
     split=48,52
     cache=q8_0

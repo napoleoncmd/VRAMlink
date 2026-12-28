@@ -181,6 +181,13 @@ up for a shortage on the other. Memory needs vary by model, layer split, cache
 type, context and other GPU workloads. For example, Qwen3-Coder-30B Q4_K_M failed
 to allocate its F16 KV cache with two 32,768-token slots on the tested hosts.
 
+Use the dashboard's **Inference profile** section to change context per slot,
+parallel slots, primary layer share and KV cache type. Saving a profile restarts
+inference and interrupts active requests. The saved profile lives in the private
+user config directory. Record a rating and compaction result after a run to keep
+observations linked to the settings that produced them; these notes stay in
+private user state and are not uploaded.
+
 If a model fails to load, inspect the service journal for allocation errors.
 Reduce `CONTEXT_PER_SLOT` in `src/vramlink/__init__.py` and keep the OpenCode
 limit aligned; `PARALLEL_SLOTS` controls the number of simultaneous requests.
