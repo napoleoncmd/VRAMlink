@@ -6,7 +6,7 @@ export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 read -r alias_name default_model < <(python3 -c 'from vramlink import MODEL_ALIAS, DEFAULT_MODEL; print(MODEL_ALIAS, DEFAULT_MODEL)')
 read -r context slots < <(python3 -c 'from vramlink import CONTEXT_PER_SLOT, PARALLEL_SLOTS; print(CONTEXT_PER_SLOT * PARALLEL_SLOTS, PARALLEL_SLOTS)')
 model=${INFERENCE_MODEL:-$default_model}
-split=60,40
+split=40,60
 cache=f16
 if [[ $model == Qwen3-32B-Q4_K_M.gguf ]]; then
     split=48,52

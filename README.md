@@ -172,7 +172,9 @@ verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
 The default model is `Qwen3.8-27B-UD-Q4_K_M.gguf`; download it from the
 dashboard or place it in `~/models` before starting the default service.
-The default configuration provides two parallel slots of 32,768 tokens each.
+The default configuration provides two parallel slots of 49,152 tokens each. The
+default model uses a 40/60 primary/worker layer split to shift more model
+weights to the worker, which has more free VRAM in the tested setup.
 Model weights and the KV cache consume memory on each GPU: the cache for a layer
 is allocated on the GPU assigned that layer. Free VRAM on one GPU does not make
 up for a shortage on the other. Memory needs vary by model, layer split, cache
@@ -209,11 +211,11 @@ For a foreground run with the default model, stop the service first and run
 Configure the OpenAI-compatible provider named `local` with base URL
 `http://127.0.0.1:8080/v1`. Run `vramlink-opencode-setup` in the activated
 virtual environment on the primary to add `local-inference` to that provider.
-The command preserves existing model limits and leaves other entries alone.
-Select `local/local-inference` in OpenCode. The default context limit is 32,768
+The command sets the local model context and output limits and reasoning effort,
+while preserving other model options.
+Select `local/local-inference` in OpenCode. The default context limit is 49,152
 tokens per slot, with up to 8,192 output tokens and low reasoning effort for
-long coding sessions. The setup command applies these values to the local model
-while preserving other model options. If changing the server context,
+long coding sessions. If changing the server context,
 keep the OpenCode context limit aligned with the server's per-slot limit.
 
 ## Development
