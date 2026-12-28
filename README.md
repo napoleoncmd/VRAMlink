@@ -186,18 +186,17 @@ run `mkdir -p var && vramlink-bench --speed > var/results.jsonl` while the serve
 Compare single-stream rates separately from aggregate two-request throughput.
 
 Use **Stop** to end the service. Closing the dashboard leaves the service
-running. For startup failures inspect `journalctl --user -u qwen-coder -n 50`.
+running. For startup failures inspect `journalctl --user -u local-inference -n 50`.
 For a foreground run with the default model, stop the service first and run
-`bash scripts/serve-qwen.sh`. Adjust the split and context in that script for smaller GPUs.
+`bash scripts/serve-inference.sh`. Adjust the split and context in that script for smaller GPUs.
 
-### Upgrading existing clients
+### OpenCode
 
-After active requests finish, reload the model once to apply the new alias.
-Update API clients to use `local-inference`. For OpenCode, run
-`vramlink-opencode-setup` in the activated virtual environment on the primary.
-It migrates the existing `local/qwen3-coder` entry to `local/local-inference`
-in `~/.config/opencode/opencode.json`, updates matching `model` and `small_model`
-defaults and preserves the model limits. Restart OpenCode to pick up the change.
+Configure the OpenAI-compatible provider named `local` with base URL
+`http://127.0.0.1:8080/v1`. Run `vramlink-opencode-setup` in the activated
+virtual environment on the primary to add `local-inference` to that provider.
+The command preserves existing model limits and leaves other entries alone.
+Select `local/local-inference` in OpenCode.
 
 ## Development
 

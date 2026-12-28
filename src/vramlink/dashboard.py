@@ -1,4 +1,4 @@
-"""VRAMlink management console for the two-host Qwen service."""
+"""VRAMlink management console for the two-host inference service."""
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -8,18 +8,18 @@ from pathlib import Path
 import subprocess
 import urllib.request
 
-from vramlink import registry
+from vramlink import MODEL_ALIAS, registry
 from vramlink import worker as link
 from vramlink.paths import project_root
 
 ROOT = project_root()
 PAGE = Path(__file__).resolve().parent / "static" / "dashboard.html"
 HOST = "127.0.0.1:8765"
-UNIT = "qwen-coder.service"
+UNIT = f"{MODEL_ALIAS}.service"
 
 ACTIONS = {
     "/start": ["systemd-run", "--user", "--unit=" + UNIT, "--collect",
-               "/usr/bin/bash", str(ROOT / "scripts" / "serve-qwen.sh")],
+               "/usr/bin/bash", str(ROOT / "scripts" / "serve-inference.sh")],
     "/stop": ["systemctl", "--user", "stop", UNIT],
 }
 for variable in ("LLAMA_ROOT", "LLAMA_BUILD", "LLAMA_WORKER_BUILD"):
@@ -136,13 +136,13 @@ def snapshot():
     <section class="wide hero"><div><small>MODEL SERVICE</small><h2>{title}</h2>
     {escape(UNIT)} &nbsp; / &nbsp; {escape(state)}</div>
     <div><small>API HEALTH</small><strong>{health()}</strong>127.0.0.1:8080/v1</div>
-    <div><button data-action="start" {'' if state in ('inactive','failed') else 'disabled'}>Start Coder</button>
+    <div><button data-action="start" {'' if state in ('inactive','failed') else 'disabled'}>Start inference</button>
     <button data-action="stop" {'' if state in ('active','activating') else 'disabled'}>■ Stop</button></div></section>
     {panel}
     <section><small>PRIMARY · CUDA0</small><h2>Local</h2>{gpu()}</section>
     <section><small>WORKER · RPC0</small><h2>Remote</h2>{gpu(True)}</section>
     <section><small>LOCAL BASELINE</small>{benchmarks()}</section>
-    <section><small>SERVE-QWEN.SH DEFAULTS</small>
+    <section><small>INFERENCE DEFAULTS</small>
     <div class="line">Layer split<b>{profile}</b></div>
     <div class="line">Context per slot<b>16,384 tokens</b></div>
     <div class="line">Parallel slots<b>2</b></div>
