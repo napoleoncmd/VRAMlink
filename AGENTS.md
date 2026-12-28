@@ -39,6 +39,9 @@ SSH, systemd user services, and model files are only needed for live inference.
 
 ## Change guidance
 
+- Use Conventional Commits for every commit: `type(scope): description`, with
+  the scope optional. Choose an appropriate type such as `feat`, `fix`, `docs`,
+  `refactor`, `test`, `build`, or `chore` (for example, `docs: clarify setup`).
 - Preserve the standard-library-only runtime unless a dependency is necessary.
 - Keep defaults and host-specific paths centralized and document operator-facing
   changes in `README.md`.
