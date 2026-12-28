@@ -211,7 +211,9 @@ Configure the OpenAI-compatible provider named `local` with base URL
 virtual environment on the primary to add `local-inference` to that provider.
 The command preserves existing model limits and leaves other entries alone.
 Select `local/local-inference` in OpenCode. The default context limit is 32,768
-tokens per slot, with up to 4,096 output tokens. If changing the server context,
+tokens per slot, with up to 8,192 output tokens and low reasoning effort for
+long coding sessions. The setup command applies these values to the local model
+while preserving other model options. If changing the server context,
 keep the OpenCode context limit aligned with the server's per-slot limit.
 
 ## Development

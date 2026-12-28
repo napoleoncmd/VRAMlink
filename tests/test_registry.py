@@ -27,18 +27,22 @@ class RegistryTest(unittest.TestCase):
             setup.configure()
         config["provider"]["local"]["models"]["local-inference"] = {
             "name": "Local inference", "tool_call": True,
-            "limit": {"context": 32768, "output": 4096},
+            "limit": {"context": 32768, "output": 8192},
+            "options": {"reasoning_effort": "low"},
         }
         self.assertEqual(json.loads(path.read_text()), config)
 
     def test_preserve_custom_limits(self):
-        entry = {"name": "Custom", "limit": {"context": 8192}}
+        entry = {"name": "Custom", "limit": {"context": 8192},
+                 "options": {"temperature": 0.2}}
         config = {"provider": {"local": {"models": {"local-inference": entry}}}}
         path = r.MODELS / "opencode.json"
         path.write_text(json.dumps(config))
         with patch.object(setup, "OPENCODE", path):
             setup.configure()
         entry["name"] = "Local inference"
+        entry["limit"] = {"context": 32768, "output": 8192}
+        entry["options"]["reasoning_effort"] = "low"
         self.assertEqual(json.loads(path.read_text()), config)
 
     def test_switch(self):
