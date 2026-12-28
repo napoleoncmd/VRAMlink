@@ -5,7 +5,7 @@ from vramlink import dashboard
 
 
 class DashboardServiceTest(unittest.TestCase):
-    def test_service_commands_and_status_use_qwen_coder_unit(self):
+    def test_service_commands_and_status_use_local_inference_unit(self):
         with patch.object(dashboard, "run", return_value="inactive") as run:
             dashboard.dispatch("/start")
             dashboard.dispatch("/stop")
@@ -15,13 +15,16 @@ class DashboardServiceTest(unittest.TestCase):
                     patch.object(dashboard, "benchmarks", return_value=""):
                 page = dashboard.snapshot()
 
-        self.assertIn("--unit=qwen-coder.service", run.call_args_list[0].args)
-        self.assertEqual(run.call_args_list[1], call("systemctl", "--user", "stop", "qwen-coder.service"))
+        self.assertIn("--unit=local-inference.service", run.call_args_list[0].args)
+        launcher = dashboard.ROOT / "scripts" / "serve-inference.sh"
+        self.assertTrue(launcher.is_file())
+        self.assertEqual(run.call_args_list[0].args[-1], str(launcher))
+        self.assertEqual(run.call_args_list[1], call("systemctl", "--user", "stop", "local-inference.service"))
         self.assertEqual(run.call_args_list[2], call(
-            "systemctl", "--user", "show", "qwen-coder.service", "-p", "ActiveState", "--value"))
+            "systemctl", "--user", "show", "local-inference.service", "-p", "ActiveState", "--value"))
         self.assertEqual(run.call_args_list[3], call(
-            "systemctl", "--user", "show", "qwen-coder.service", "-p", "InvocationID", "--value"))
+            "systemctl", "--user", "show", "local-inference.service", "-p", "InvocationID", "--value"))
         self.assertEqual(run.call_args_list[4], call(
-            "journalctl", "--user", "-u", "qwen-coder.service", "-n", "25", "--no-pager"))
-        self.assertIn("qwen-coder.service", page)
-        self.assertIn("Start Coder", page)
+            "journalctl", "--user", "-u", "local-inference.service", "-n", "25", "--no-pager"))
+        self.assertIn("local-inference.service", page)
+        self.assertIn("Start inference", page)

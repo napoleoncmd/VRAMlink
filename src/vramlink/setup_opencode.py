@@ -1,7 +1,9 @@
-"""One-time display name change for the existing local provider."""
+"""Register the inference model for the existing local provider."""
 import json
 from pathlib import Path
 import tempfile
+
+from vramlink import MODEL_ALIAS
 
 OPENCODE = Path.home() / ".config/opencode/opencode.json"
 
@@ -12,10 +14,16 @@ def configure():
     path = OPENCODE.resolve()
     original = path.read_bytes()
     config = json.loads(original)
-    entry = config["provider"]["local"]["models"]["qwen3-coder"]
-    label = "Local inference"
-    if entry.get("name") != label:
-        entry["name"] = label
+    provider = config.get("provider", {}).get("local")
+    if provider is None:
+        raise SystemExit("Configure the local OpenCode provider first")
+    models = provider.setdefault("models", {})
+    entry = models.setdefault(MODEL_ALIAS, {
+        "tool_call": True,
+        "limit": {"context": 16384, "output": 4096},
+    })
+    entry["name"] = "Local inference"
+    if config != json.loads(original):
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             pending = Path(tmp.name)
         try:
@@ -25,7 +33,7 @@ def configure():
             pending.replace(path)
         finally:
             pending.unlink(missing_ok=True)
-    return "OpenCode display name set to Local inference"
+    return f"OpenCode configured for local/{MODEL_ALIAS}"
 
 
 def main():

@@ -12,6 +12,72 @@ not a general-purpose cluster scheduler.
 
 ![VRAMlink dashboard showing model controls, GPU telemetry, benchmark results and service logs](docs/images/dashboard.png)
 
+## Tested on
+
+The setup shown in the dashboard connects two Linux PCs directly by Ethernet.
+The primary runs the dashboard and inference API. The worker contributes its GPU
+through a llama.cpp RPC backend carried over an SSH tunnel.
+
+```mermaid
+flowchart LR
+    primary["Primary PC<br/>NVIDIA GeForce RTX 5080<br/>16 GiB VRAM<br/>Dashboard and inference API"]
+    worker["Worker PC<br/>NVIDIA GeForce RTX 4070 Ti SUPER<br/>16 GiB VRAM<br/>llama.cpp RPC backend"]
+    primary <-->|"Direct Ethernet · IPv4<br/>SSH tunnel carrying RPC"| worker
+```
+
+| Component | Primary | Worker |
+| --- | --- | --- |
+| CPU | AMD Ryzen 9 9950X3D | AMD Ryzen 7 7700X |
+| GPU | NVIDIA GeForce RTX 5080 | NVIDIA GeForce RTX 4070 Ti SUPER |
+| VRAM | 16 GiB | 16 GiB |
+| System memory | 64 GB DDR5 | 64 GB DDR5 |
+| OS | Ubuntu 26.04.1 LTS | Ubuntu 26.04.1 LTS |
+| NVIDIA driver | 595.112.07 | 595.84 |
+| CUDA runtime | 13.1 | 13.1 |
+
+The 2.5 GbE link delivered **2.35 Gbit/s in each direction** in separate
+15-second iperf3 runs. Five pings averaged 0.112 ms round trip.
+
+### Inference results
+
+We tested **Qwen3-Coder-30B-A3B-Instruct Q4_K_M** with llama.cpp, a 60/40
+primary/worker layer split, flash attention and two 16,384-token slots.
+Each synthetic request generated 256 tokens.
+
+| Workload | Measured throughput |
+| --- | ---: |
+| Single stream, 17–19 input tokens (three runs) | 144.3–145.3 tokens/s decode |
+| Single stream, 14,301 input tokens | 109.5 tokens/s decode |
+| Two concurrent requests, 18 input tokens each | 180 tokens/s combined |
+
+The charts show the median of the three short-prompt runs and the single
+long-prompt run. Both use one stream. The two-request result above counts
+both responses over total elapsed time, including prompt processing.
+
+```mermaid
+xychart-beta
+    title "Single-stream decode speed"
+    x-axis ["17–19 input tokens", "14,301 input tokens"]
+    y-axis "Tokens per second" 0 --> 160
+    bar [145.3, 109.5]
+```
+
+Decode speed excludes prompt processing. Time to first token includes it.
+The first token arrived in 83–142 ms for short prompts (median 84 ms)
+and 2,698 ms for the long prompt.
+
+```mermaid
+xychart-beta
+    title "Time to first token"
+    x-axis ["17–19 input tokens", "14,301 input tokens"]
+    y-axis "Milliseconds" 0 --> 3000
+    bar [84, 2698]
+```
+
+We also verified that OpenCode v2.6.7 could use the local API to read a file
+with its Read tool. The throughput figures above measure the inference server
+only. Other NVIDIA GPUs may need a different model, context size or layer split.
+
 ## Development quick start
 
 From the repository root, use GNU Make and Python 3.10+ with venv support
@@ -105,13 +171,13 @@ model (allow at least 20 GB free per model) and click **Load** after checksum
 verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
 
-Wait for **Ready**. The service uses the alias `qwen3-coder` even when switching
-models. Loading another model interrupts active requests.
+Wait for **Ready**. Use `local-inference` for every model. Switching models
+interrupts active requests, but clients can keep the same model ID.
 
 ```bash
 curl http://127.0.0.1:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"qwen3-coder","messages":[{"role":"user","content":"Hello!"}]}'
+  -d '{"model":"local-inference","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
 The first successful benchmark per filename is cached under
@@ -120,15 +186,21 @@ run `mkdir -p var && vramlink-bench --speed > var/results.jsonl` while the serve
 Compare single-stream rates separately from aggregate two-request throughput.
 
 Use **Stop** to end the service. Closing the dashboard leaves the service
-running. For startup failures inspect `journalctl --user -u qwen-coder -n 50`.
+running. For startup failures inspect `journalctl --user -u local-inference -n 50`.
 For a foreground run with the default model, stop the service first and run
-`bash scripts/serve-qwen.sh`. Adjust the split and context in that script for smaller GPUs.
+`bash scripts/serve-inference.sh`. Adjust the split and context in that script for smaller GPUs.
+
+### OpenCode
+
+Configure the OpenAI-compatible provider named `local` with base URL
+`http://127.0.0.1:8080/v1`. Run `vramlink-opencode-setup` in the activated
+virtual environment on the primary to add `local-inference` to that provider.
+The command preserves existing model limits and leaves other entries alone.
+Select `local/local-inference` in OpenCode.
 
 ## Development
 
-Keep host configuration, diagnostics and generated results private. The
-optional `vramlink-opencode-setup` command only renames an existing OpenCode
-`local/qwen3-coder` provider entry. It is unnecessary for VRAMlink.
+Keep host configuration, diagnostics and generated results private.
 
 The repository uses a `src/` package layout: Python modules are under
 `src/vramlink/`, launchers are under `scripts/`, tests are under `tests/`, and

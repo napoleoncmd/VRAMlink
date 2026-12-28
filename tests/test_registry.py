@@ -18,14 +18,25 @@ class RegistryTest(unittest.TestCase):
         paths.start()
         self.addCleanup(paths.stop)
 
-    def test_label(self):
-        entry = {"name": "Old", "limit": {"context": 16384}}
-        config = {"model": "local/qwen3-coder", "provider": {
-            "local": {"models": {"qwen3-coder": entry}}}}
+    def test_register_local_model(self):
+        config = {"model": "local/other", "provider": {"local": {"models": {"other": {}}}}}
         path = r.MODELS / "opencode.json"
         path.write_text(json.dumps(config))
         with patch.object(setup, "OPENCODE", path):
             setup.configure()
+            setup.configure()
+        config["provider"]["local"]["models"]["local-inference"] = {
+            "name": "Local inference", "tool_call": True,
+            "limit": {"context": 16384, "output": 4096},
+        }
+        self.assertEqual(json.loads(path.read_text()), config)
+
+    def test_preserve_custom_limits(self):
+        entry = {"name": "Custom", "limit": {"context": 8192}}
+        config = {"provider": {"local": {"models": {"local-inference": entry}}}}
+        path = r.MODELS / "opencode.json"
+        path.write_text(json.dumps(config))
+        with patch.object(setup, "OPENCODE", path):
             setup.configure()
         entry["name"] = "Local inference"
         self.assertEqual(json.loads(path.read_text()), config)
