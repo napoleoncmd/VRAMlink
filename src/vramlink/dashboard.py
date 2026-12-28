@@ -2,6 +2,7 @@
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import threading
 from pathlib import Path
 import subprocess
@@ -17,10 +18,13 @@ HOST = "127.0.0.1:8765"
 UNIT = "qwen-coder.service"
 
 ACTIONS = {
-    "/start": ["systemd-run", "--user", "--unit=qwen-coder", "--collect",
+    "/start": ["systemd-run", "--user", "--unit=" + UNIT, "--collect",
                "/usr/bin/bash", str(ROOT / "scripts" / "serve-qwen.sh")],
     "/stop": ["systemctl", "--user", "stop", UNIT],
 }
+for variable in ("LLAMA_ROOT", "LLAMA_BUILD", "LLAMA_WORKER_BUILD"):
+    if os.environ.get(variable):
+        ACTIONS["/start"].insert(4, "--setenv=" + variable + "=" + os.environ[variable])
 
 
 def run(*args):
@@ -130,7 +134,7 @@ def snapshot():
         logs = str(error)
     return f"""
     <section class="wide hero"><div><small>MODEL SERVICE</small><h2>{title}</h2>
-    qwen-coder.service &nbsp; / &nbsp; {escape(state)}</div>
+    {escape(UNIT)} &nbsp; / &nbsp; {escape(state)}</div>
     <div><small>API HEALTH</small><strong>{health()}</strong>127.0.0.1:8080/v1</div>
     <div><button data-action="start" {'' if state in ('inactive','failed') else 'disabled'}>Start Coder</button>
     <button data-action="stop" {'' if state in ('active','activating') else 'disabled'}>■ Stop</button></div></section>
