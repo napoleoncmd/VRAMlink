@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from vramlink import MODEL_ALIAS
+from vramlink import CONTEXT_PER_SLOT, MODEL_ALIAS
 
 OPENCODE = Path.home() / ".config/opencode/opencode.json"
 
@@ -20,7 +20,7 @@ def configure():
     models = provider.setdefault("models", {})
     entry = models.setdefault(MODEL_ALIAS, {
         "tool_call": True,
-        "limit": {"context": 16384, "output": 4096},
+        "limit": {"context": CONTEXT_PER_SLOT, "output": 4096},
     })
     entry["name"] = "Local inference"
     if config != json.loads(original):

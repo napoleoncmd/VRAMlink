@@ -27,7 +27,7 @@ class RegistryTest(unittest.TestCase):
             setup.configure()
         config["provider"]["local"]["models"]["local-inference"] = {
             "name": "Local inference", "tool_call": True,
-            "limit": {"context": 16384, "output": 4096},
+            "limit": {"context": 32768, "output": 4096},
         }
         self.assertEqual(json.loads(path.read_text()), config)
 

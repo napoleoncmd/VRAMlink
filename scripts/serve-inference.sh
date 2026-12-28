@@ -4,6 +4,7 @@ PROJECT_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$PROJECT_ROOT"
 export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 alias_name=$(python3 -c 'from vramlink import MODEL_ALIAS; print(MODEL_ALIAS)')
+read -r context slots < <(python3 -c 'from vramlink import CONTEXT_PER_SLOT, PARALLEL_SLOTS; print(CONTEXT_PER_SLOT * PARALLEL_SLOTS, PARALLEL_SLOTS)')
 model=${INFERENCE_MODEL:-Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf}
 split=60,40
 cache=f16
@@ -16,4 +17,4 @@ python3 -m vramlink.registry "$model" &
 exec bash "$PROJECT_ROOT/scripts/with-worker.sh" llama-server -m "$HOME/models/$model" \
   --alias "$alias_name" --host 127.0.0.1 --port 8080 --jinja \
   --device CUDA0,RPC0 --split-mode layer --tensor-split "$split" -ctk "$cache" -ctv "$cache" -ngl 99 -fa on \
-  -c 32768 -np 2 "$@"
+  -c "$context" -np "$slots" "$@"
