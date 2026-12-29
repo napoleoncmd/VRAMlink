@@ -2,16 +2,21 @@
 from datetime import datetime, timezone
 import hashlib
 from html import escape
+import ipaddress
 import json
 import os
 from pathlib import Path
 import statistics
+import re
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import urllib.request
+from urllib.parse import unquote, urlsplit
 import uuid
 
 from vramlink import DEFAULT_MODEL
@@ -71,6 +76,109 @@ def enqueue(name):
         raise RuntimeError("Another download is running")
     progress = "Connecting to Hugging Face…"
     threading.Thread(target=download, args=(name,), daemon=True).start()
+
+
+def _validate_public_https_url(url):
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("Use a direct HTTPS URL to a single GGUF file")
+    if parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("Credentials and fragments are not allowed in the URL")
+    try:
+        port = parsed.port
+    except ValueError as error:
+        raise ValueError("Invalid URL port") from error
+    if port not in (None, 443):
+        raise ValueError("Only HTTPS on port 443 is supported")
+    host = parsed.hostname.rstrip(".").lower()
+    if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local")):
+        raise ValueError("Local network URLs are not allowed")
+    try:
+        addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError as error:
+        raise ValueError("Could not resolve the URL host") from error
+    if not addresses or any(not ipaddress.ip_address(row[4][0].split("%")[0]).is_global
+                            for row in addresses):
+        raise ValueError("URL host must resolve only to public addresses")
+    return parsed
+
+
+def _validated_url(url):
+    parsed = _validate_public_https_url(url)
+    name = unquote(parsed.path.rsplit("/", 1)[-1])
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+()-]*\.gguf", name):
+        raise ValueError("URL must end in a single-file .gguf filename")
+    if re.search(r"-\d{5}-of-\d{5}\.gguf$", name):
+        raise ValueError("Split GGUF files are not supported; use a single-file GGUF")
+    return name
+
+
+class PublicHttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
+        _validate_public_https_url(new_url)
+        return super().redirect_request(request, file_pointer, code, message, headers, new_url)
+
+
+def download_url(url, name, on_complete=None):
+    global progress
+    try:
+        MODELS.mkdir(exist_ok=True)
+        if name in installed():
+            raise ValueError("Model is already installed; use its Load button")
+        reserve = 256 * 1024 * 1024
+        available = max(0, shutil.disk_usage(MODELS).free - reserve)
+        opener = urllib.request.build_opener(PublicHttpsRedirectHandler())
+        with tempfile.NamedTemporaryFile(dir=MODELS) as output:
+            with opener.open(url, timeout=90) as response:
+                header = response.read(4)
+                if header != b"GGUF":
+                    raise ValueError("URL did not return a GGUF model file")
+                output.write(header)
+                raw_length = response.headers.get("Content-Length")
+                try:
+                    expected = int(raw_length) if raw_length is not None else None
+                except ValueError:
+                    expected = None
+                if expected is not None and expected > available:
+                    raise ValueError("Not enough free space in ~/models")
+                while chunk := response.read(4 << 20):
+                    output.write(chunk)
+                    size = output.tell()
+                    if size > available:
+                        raise ValueError("Download stopped: not enough free space in ~/models")
+                    total = f" / {expected/1e9:.2f} GB" if expected else " downloaded"
+                    progress = f"{name} · {size/1e9:.2f} GB{total}"
+            if not output.tell():
+                raise ValueError("The URL returned an empty file")
+            if expected is not None and output.tell() != expected:
+                raise ValueError("Download ended before the advertised file size")
+            output.flush()
+            os.link(output.name, MODELS / name)
+        progress = f"Downloaded {name}; starting inference…"
+        if on_complete:
+            on_complete(name)
+        progress = f"Downloaded and requested {name} to load"
+    except Exception as error:
+        if isinstance(error, ValueError):
+            detail = str(error)
+        elif hasattr(error, "code"):
+            detail = f"HTTP error {error.code}"
+        else:
+            detail = type(error).__name__
+        progress = f"Download/load failed for {name} · {detail}"
+    finally:
+        download_lock.release()
+
+
+def enqueue_url(url, on_complete=None):
+    global progress
+    name = _validated_url(url)
+    if name in installed():
+        raise ValueError("Model is already installed; use its Load button")
+    if not download_lock.acquire(False):
+        raise RuntimeError("Another download is running")
+    progress = f"Preparing {name}…"
+    threading.Thread(target=download_url, args=(url, name, on_complete), daemon=True).start()
 
 
 def measure():
@@ -178,6 +286,16 @@ def panel(invocation, state):
     title = current or ("Model unknown" if state == "active" else "Inference service")
     return escape(title), f"""<section class="wide"><small>MODEL REGISTRY</small>
     <p>Each model is benchmarked once. Results are saved locally. Target ≥30 tok/s single stream.</p>
+    <form id="model-url-form">
+      <label>Direct HTTPS URL to one GGUF file
+        <input id="model-url" name="url" type="url" required
+          placeholder="https://huggingface.co/.../resolve/main/model.gguf"
+          {'disabled' if download_lock.locked() else ''}>
+      </label>
+      <button type="submit" {'disabled' if download_lock.locked() else ''}>Download &amp; load</button>
+    </form>
+    <p>Use a direct link to a single .gguf file. The model downloads to ~/models and loads when ready.
+    Repository pages and split GGUF files are not supported.</p>
     {escape(progress)}{''.join(cards)}
     <details><summary>Benchmark history ({len(history)})</summary>{''.join(history)}</details></section>"""
 

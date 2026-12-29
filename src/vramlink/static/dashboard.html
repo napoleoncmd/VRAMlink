@@ -29,6 +29,7 @@ pre{overflow:auto;max-height:300px;background:#0c1117;padding:14px}
 form{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-top:14px}
 label{display:grid;gap:5px;color:#a9b8ca;min-width:130px}
 input,select{background:#0c1117;border:1px solid #47606e;color:#f4f7fc;border-radius:7px;padding:9px;max-width:220px}
+#model-url{max-width:min(700px,70vw);min-width:min(420px,70vw)}
 .observation{padding:10px 0;border-bottom:1px solid #283442}.observation div{margin-top:5px}
 @media(max-width:760px){main{grid-template-columns:1fr}section{padding:17px}}
 </style>
@@ -54,9 +55,11 @@ async function update(action){
     const response=await fetch('/status')
     if(!response.ok)throw Error(response.status)
     const old=main.querySelector('pre')
+    const modelUrl=main.querySelector('#model-url')?.value
     const offset=old && old.scrollHeight-old.scrollTop-old.clientHeight>4 ? old.scrollTop : Infinity
     const expanded=main.querySelector('details')?.open
     main.innerHTML=await response.text()
+    if(modelUrl!==undefined && main.querySelector('#model-url'))main.querySelector('#model-url').value=modelUrl
     const details=main.querySelector('details')
     if(details)details.open=!!expanded
     const logs=main.querySelector('pre')
@@ -81,18 +84,21 @@ main.onclick=event=>{
 }
 main.onsubmit=async event=>{
   const form=event.target
-  if(form.id!=='profile-form' && form.id!=='observation-form')return
+  if(!['profile-form','observation-form','model-url-form'].includes(form.id))return
   event.preventDefault()
+  if(form.id==='model-url-form' && !confirm('Download this GGUF to ~/models and load it when complete? Loading interrupts active requests.'))return
   const body=new URLSearchParams(new FormData(form))
-  message.textContent='Saving…'
+  message.textContent=form.id==='model-url-form'?'Queueing download…':'Saving…'
   try{
-    const response=await fetch(form.id==='profile-form'?'/profile':'/observation',{
+    const path=form.id==='profile-form'?'/profile':form.id==='observation-form'?'/observation':'/download-url'
+    const response=await fetch(path,{
       method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body
     })
-    message.textContent=await response.text()
-    if(!response.ok)throw Error(response.status)
+    const result=await response.text()
+    message.textContent=result
+    if(!response.ok)return
     await update()
-  }catch(error){message.textContent='Could not save this profile. Check the values and service state.'}
+  }catch(error){message.textContent=form.id==='model-url-form'?String(error):'Could not save this profile. Check the values and service state.'}
 }
 update()
 </script>

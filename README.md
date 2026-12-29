@@ -172,6 +172,13 @@ verification. Alternatively place a single, unsplit GGUF file in `~/models`.
 Downloads come from Unsloth on Hugging Face. Review the model's license before use.
 The default model is `Qwen3.8-27B-UD-Q4_K_M.gguf`; download it from the
 dashboard or place it in `~/models` before starting the default service.
+To add another model, paste a direct HTTPS URL to a single GGUF file in the
+dashboard's **Model Registry** and choose **Download & load**. VRAMlink saves it
+in `~/models` and starts it after the download finishes. This URL flow does not
+have a catalog checksum, so use a source you trust and verify its published
+checksum when available. Hugging Face repository pages are not direct GGUF
+files; choose a GGUF quantization and paste its file URL. Split GGUF files are
+not supported by this flow.
 The default configuration provides one inference slot with a 250,000-token context and a 50/50
 primary/worker layer split and Q8 KV cache. This large context requires substantial
 KV-cache memory on both GPUs and may not fit with every model.

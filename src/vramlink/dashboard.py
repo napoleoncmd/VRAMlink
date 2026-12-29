@@ -108,8 +108,27 @@ def benchmarks():
 control = threading.Lock()
 
 
+def start_model(name):
+    state = run("systemctl", "--user", "show", UNIT, "-p", "ActiveState", "--value")
+    if state == "active":
+        run(*ACTIONS["/stop"])
+    elif state not in ("inactive", "failed"):
+        raise RuntimeError("Wait for the current service transition")
+    start = ACTIONS["/start"]
+    run(*start[:4], "--setenv=INFERENCE_MODEL=" + name, *start[4:])
+
+
+def load_downloaded(name):
+    with control:
+        start_model(name)
+
+
 def dispatch(path, payload=None):
     action, _, token = path.lstrip("/").partition("/")
+    if path == "/download-url":
+        url = (payload or {}).get("url", "").strip()
+        registry.enqueue_url(url, load_downloaded)
+        return "Download queued. Inference will load the model when the download finishes."
     if action == "download":
         for name in registry.CATALOG:
             if token == registry.key(name) and name not in registry.installed():
@@ -137,13 +156,7 @@ def dispatch(path, payload=None):
             name = next((n for n in registry.installed() if registry.key(n) == token), None)
             if not name:
                 raise ValueError
-            state = run("systemctl", "--user", "show", UNIT, "-p", "ActiveState", "--value")
-            if state == "active":
-                run(*ACTIONS["/stop"])
-            elif state not in ("inactive", "failed"):
-                raise RuntimeError("Wait for the current service transition")
-            start = ACTIONS["/start"]
-            run(*start[:4], "--setenv=INFERENCE_MODEL=" + name, *start[4:])
+            start_model(name)
         else:
             raise ValueError
     return "Command completed"
@@ -252,8 +265,11 @@ class Handler(BaseHTTPRequestHandler):
                 payload["rating"] = int(payload.get("rating", "3"))
                 payload["profile"] = json.loads(payload.get("profile", "{}"))
             self.reply(dispatch(self.path, payload), mime="text/plain")
-        except ValueError:
-            self.send_error(400, "Invalid profile or action")
+        except ValueError as error:
+            if self.path == "/download-url":
+                self.reply(str(error), 400, "text/plain")
+            else:
+                self.send_error(400, "Invalid profile or action")
         except RuntimeError as error:
             self.reply(str(error), 500, "text/plain")
 
